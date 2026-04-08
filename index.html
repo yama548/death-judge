@@ -719,7 +719,8 @@ function showStart() {
 function shareToX() {
   const medals = score >= 20 ? '🏆' : score >= 10 ? '🥇' : score >= 5 ? '🥈' : '💀';
   const comment = score >= 20 ? '無敵すぎる...' : score >= 10 ? 'なかなかやるな！' : score >= 5 ? 'もう少し！' : '秒で死んだ😇';
-  const text = `${medals} 1秒デスジャッジ ${medals}\n\n生存問題数: ${score}問\n最大コンボ: ${maxStreak}連続\n\n${comment}\nお前は何問生き残れる？👇\n\n#1秒デスジャッジ #暇つぶし #ブラウザゲーム`;
+  const gameUrl = 'https://yama548.github.io/death-judge/';
+  const text = `${medals} 1秒デスジャッジ ${medals}\n\n生存問題数: ${score}問\n最大コンボ: ${maxStreak}連続\n\n${comment}\nお前は何問生き残れる？👇\n${gameUrl}\n\n#1秒デスジャッジ #暇つぶし #ブラウザゲーム`;
   const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
   window.open(url, '_blank');
 }
