@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>1秒デスジャッジ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    background: #0a0a0f;
+    color: #fff;
+    height: 100dvh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ===== FLASH OVERLAY ===== */
+  #flash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 100;
+    transition: opacity 0.05s;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100dvh;
+    padding: 24px;
+    text-align: center;
+  }
+  .screen.active { display: flex; }
+
+  /* ===== START SCREEN ===== */
+  #startScreen {
+    background: #0d0d1a;
+  }
+
+  .game-title {
+    font-size: 48px;
+    font-weight: 900;
+    letter-spacing: -2px;
+    line-height: 1.0;
+    margin-bottom: 8px;
+  }
+  .title-1 { color: #fff; }
+  .title-2 {
+    color: #ff3355;
+    text-shadow: 0 0 40px rgba(255,51,85,0.6);
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 3px;
+    margin-bottom: 36px;
+    text-transform: uppercase;
+  }
+
+  .hi-box {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 20px 40px;
+    margin-bottom: 36px;
+  }
+  .hi-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .hi-val {
+    font-size: 40px;
+    font-weight: 900;
+    color: #ffd700;
+  }
+
+  .start-btn {
+    background: #ff3355;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 22px 0;
+    font-size: 22px;
+    font-weight: 900;
+    cursor: pointer;
+    width: 100%;
+    max-width: 280px;
+    letter-spacing: 2px;
+    box-shadow: 0 8px 32px rgba(255,51,85,0.5);
+    transition: transform 0.1s;
+  }
+  .start-btn:active { transform: scale(0.96); }
+
+  .how-to {
+    font-size: 13px;
+    color: rgba(255,255,255,0.3);
+    margin-top: 28px;
+    line-height: 2;
+  }
+
+  /* ===== GAME SCREEN ===== */
+  #gameScreen {
+    background: #0a0a0f;
+    padding: 0;
+    justify-content: flex-start;
+  }
+
+  .top-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px 12px;
+    flex-shrink: 0;
+  }
+
+  .stat-box { text-align: center; }
+  .stat-label {
+    font-size: 10px;
+    color: rgba(255,255,255,0.35);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .stat-val {
+    font-size: 30px;
+    font-weight: 900;
+    color: #fff;
+  }
+  .stat-val.gold { color: #ffd700; }
+
+  .timer-num-center {
+    font-size: 50px;
+    font-weight: 900;
+    line-height: 1;
+    color: #44ff88;
+    transition: color 0.2s;
+  }
+
+  /* Timer bar */
+  .timer-wrap {
+    width: 100%;
+    padding: 0 24px 0;
+    flex-shrink: 0;
+  }
+  .timer-bg {
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+    height: 6px;
+    overflow: hidden;
+  }
+  .timer-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: #44ff88;
+    transition: background 0.2s;
+    width: 100%;
+  }
+
+  /* Situation */
+  .situation-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 24px;
+  }
+
+  .danger-badge {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+  .badge-safe   { background: rgba(68,255,136,0.12); color: #44ff88; border: 1px solid rgba(68,255,136,0.3); }
+  .badge-warn   { background: rgba(255,200,0,0.12);  color: #ffc800; border: 1px solid rgba(255,200,0,0.3); }
+  .badge-danger { background: rgba(255,51,85,0.12);  color: #ff3355; border: 1px solid rgba(255,51,85,0.3); }
+
+  .sit-icon { font-size: 80px; margin-bottom: 18px; line-height: 1; }
+  .sit-text {
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.5;
+    margin-bottom: 10px;
+  }
+  .sit-hint {
+    font-size: 13px;
+    color: rgba(255,255,255,0.35);
+    font-style: italic;
+  }
+
+  /* Choice buttons */
+  .choice-area {
+    width: 100%;
+    display: flex;
+    gap: 12px;
+    padding: 12px 16px 28px;
+    flex-shrink: 0;
+  }
+
+  .choice-btn {
+    flex: 1;
+    border: none;
+    border-radius: 20px;
+    padding: 20px 8px;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.08s;
+  }
+  .choice-btn:active { transform: scale(0.94); }
+  .btn-L { background: #162847; color: #7ec8ff; }
+  .btn-R { background: #2d1212; color: #ff9999; }
+  .btn-icon { font-size: 26px; }
+  .btn-label { font-size: 17px; font-weight: 900; }
+
+  /* Combo popup */
+  .combo-pop {
+    position: absolute;
+    top: 28%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 26px;
+    font-weight: 900;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 50;
+    white-space: nowrap;
+    transition: opacity 0.15s;
+  }
+
+  /* ===== GAME OVER SCREEN ===== */
+  #gameOverScreen {
+    background: #0d0005;
+  }
+
+  .go-title {
+    font-size: 56px;
+    font-weight: 900;
+    color: #ff3355;
+    text-shadow: 0 0 50px rgba(255,51,85,0.7);
+    margin-bottom: 4px;
+  }
+  .go-sub {
+    font-size: 14px;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 28px;
+  }
+
+  .score-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    padding: 24px 32px;
+    width: 100%;
+    max-width: 300px;
+    margin-bottom: 16px;
+  }
+  .score-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+  }
+  .score-row + .score-row { border-top: 1px solid rgba(255,255,255,0.07); }
+  .score-key { font-size: 13px; color: rgba(255,255,255,0.45); }
+  .score-val { font-size: 26px; font-weight: 900; }
+  .score-val.new { color: #ffd700; }
+
+  .death-box {
+    background: rgba(255,51,85,0.08);
+    border: 1px solid rgba(255,51,85,0.2);
+    border-radius: 14px;
+    padding: 14px 18px;
+    width: 100%;
+    max-width: 300px;
+    margin-bottom: 28px;
+    text-align: left;
+  }
+  .death-lbl { font-size: 10px; color: #ff3355; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; }
+  .death-msg { font-size: 14px; color: rgba(255,255,255,0.65); line-height: 1.5; }
+
+  .retry-btn {
+    background: #ff3355;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 22px 0;
+    font-size: 24px;
+    font-weight: 900;
+    cursor: pointer;
+    width: 100%;
+    max-width: 300px;
+    letter-spacing: 2px;
+    animation: pulse 1.4s infinite;
+  }
+  .retry-btn:active { transform: scale(0.96); animation: none; }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 8px 32px rgba(255,51,85,0.4); }
+    50%      { box-shadow: 0 8px 52px rgba(255,51,85,0.8); }
+  }
+
+  .share-btn {
+    background: #000;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 16px 0;
+    font-size: 17px;
+    font-weight: 900;
+    cursor: pointer;
+    width: 100%;
+    max-width: 300px;
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.1s, opacity 0.1s;
+  }
+  .share-btn:active { transform: scale(0.96); opacity: 0.8; }
+
+  .back-btn {
+    background: transparent;
+    color: rgba(255,255,255,0.35);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 32px;
+    font-size: 14px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+  .back-btn:active { opacity: 0.5; }
+
+  .new-badge {
+    font-size: 11px;
+    color: #ffd700;
+    background: rgba(255,215,0,0.1);
+    border: 1px solid rgba(255,215,0,0.3);
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="flash"></div>
+  <div class="combo-pop" id="comboPop"></div>
+
+  <!-- ===== START SCREEN ===== -->
+  <div class="screen active" id="startScreen">
+    <div class="game-title">
+      <div class="title-1">1秒</div>
+      <div class="title-2">デスジャッジ</div>
+    </div>
+    <div class="subtitle">考えるな、感じろ</div>
+    <div class="hi-box">
+      <div class="hi-label">🏆 ハイスコア</div>
+      <div class="hi-val" id="hiStart">0</div>
+    </div>
+    <button class="start-btn" onclick="startGame()">ゲーム開始</button>
+    <div class="how-to">
+      ⬅ 左 or 右 ➡<br>
+      1秒以内に判断せよ<br>
+      間違えたら即死
+    </div>
+  </div>
+
+  <!-- ===== GAME SCREEN ===== -->
+  <div class="screen" id="gameScreen">
+    <div class="top-bar">
+      <div class="stat-box">
+        <div class="stat-label">スコア</div>
+        <div class="stat-val" id="scoreDisp">0</div>
+      </div>
+      <div class="timer-num-center" id="timerNum">1.0</div>
+      <div class="stat-box">
+        <div class="stat-label">連続</div>
+        <div class="stat-val gold" id="streakDisp">0</div>
+      </div>
+    </div>
+    <div class="timer-wrap">
+      <div class="timer-bg">
+        <div class="timer-fill" id="timerFill"></div>
+      </div>
+    </div>
+    <div class="situation-area">
+      <div class="danger-badge badge-safe" id="dangerBadge">SAFE</div>
+      <div class="sit-icon" id="sitIcon">🎁</div>
+      <div class="sit-text" id="sitText">謎の宝箱を発見した</div>
+      <div class="sit-hint" id="sitHint">あなたはどうする？</div>
+    </div>
+    <div class="choice-area">
+      <button class="choice-btn btn-L" onclick="choose('left')">
+        <span class="btn-icon">👈</span>
+        <span class="btn-label" id="lblLeft">開ける</span>
+      </button>
+      <button class="choice-btn btn-R" onclick="choose('right')">
+        <span class="btn-icon">👉</span>
+        <span class="btn-label" id="lblRight">無視する</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== GAME OVER SCREEN ===== -->
+  <div class="screen" id="gameOverScreen">
+    <div class="go-title">DEAD</div>
+    <div class="go-sub" id="goSub">判断を誤った...</div>
+    <div class="score-card">
+      <div class="score-row">
+        <span class="score-key">生存問題数</span>
+        <span class="score-val" id="goScore">0</span>
+      </div>
+      <div class="score-row">
+        <span class="score-key">最大コンボ</span>
+        <span class="score-val" id="goCombo">0</span>
+      </div>
+      <div class="score-row">
+        <span class="score-key">ハイスコア</span>
+        <span class="score-val" id="goHi">0</span>
+      </div>
+    </div>
+    <div class="death-box">
+      <div class="death-lbl">死亡原因</div>
+      <div class="death-msg" id="deathMsg">-</div>
+    </div>
+    <button class="retry-btn" onclick="startGame()">もう一回！</button>
+    <button class="share-btn" onclick="shareToX()">
+      <span style="font-size:18px;font-weight:900;">𝕏</span> Xでシェア
+    </button>
+    <button class="back-btn" onclick="showStart()">タイトルへ</button>
+  </div>
+</div>
+
+<script>
+// ===== 問題データベース =====
+const QS = [
+  // SAFE (danger:0)
+  { icon:'🎁', text:'謎の宝箱を発見した', hint:'中に何が入っているか...', L:'開ける', R:'無視する', ans:'L', d:0, die:'宝箱を無視した。実は幸運の箱だった' },
+  { icon:'🍎', text:'道に落ちているリンゴ', hint:'新鮮そうに見える', L:'食べる', R:'捨てる', ans:'R', d:0, die:'落ちているものを食べてしまった' },
+  { icon:'👶', text:'泣いている赤ちゃんを発見', hint:'保護者が見当たらない', L:'助ける', R:'無視する', ans:'L', d:0, die:'助けなかったため事態が悪化した' },
+  { icon:'🔑', text:'拾った鍵で見知らぬ扉を開ける？', hint:'誰の鍵かわからない', L:'開ける', R:'やめる', ans:'R', d:0, die:'他人の領域に侵入して危険にあった' },
+  { icon:'🐕', text:'怒っている野良犬に遭遇', hint:'歯を見せて唸っている', L:'近づく', R:'そっと離れる', ans:'R', d:0, die:'近づいて噛まれた' },
+  { icon:'💊', text:'落ちている薬を見つけた', hint:'色とりどりの錠剤', L:'飲む', R:'捨てる', ans:'R', d:0, die:'正体不明の薬を飲んでしまった' },
+  { icon:'🌿', text:'野草を見つけた', hint:'食べられそうな葉っぱ', L:'食べる', R:'やめる', ans:'R', d:0, die:'毒草を食べてしまった' },
+  { icon:'⚡', text:'落雷で倒れた人を発見', hint:'動いていない', L:'すぐ素手で触る', R:'救急車を呼ぶ', ans:'R', d:0, die:'感電の危険があった' },
+  { icon:'💰', text:'大金入りの財布を拾った', hint:'中に身分証がある', L:'ネコババ', R:'警察に届ける', ans:'R', d:0, die:'後で犯罪者として追われた' },
+  { icon:'🚪', text:'暗い部屋のドアが少し開いている', hint:'中から音がする', L:'中に入る', R:'呼びかける', ans:'R', d:0, die:'何か危険なものに遭遇した' },
+
+  // DANGER (danger:1)
+  { icon:'🔫', text:'危険な男が近づいてきた', hint:'脅迫の雰囲気がある', L:'抵抗する', R:'逃げる', ans:'R', d:1, die:'正面から戦って負けた' },
+  { icon:'🌊', text:'溺れている人がいる！', hint:'あなたは泳げる', L:'飛び込む', R:'浮輪を投げる', ans:'R', d:1, die:'溺れている人に引きずり込まれた' },
+  { icon:'🔥', text:'建物が燃えている', hint:'中に人がいるかも', L:'中に入る', R:'119に電話', ans:'R', d:1, die:'煙で意識を失った' },
+  { icon:'🐍', text:'道に蛇が横たわっている', hint:'じっとしている', L:'またぐ', R:'迂回する', ans:'R', d:1, die:'毒蛇に噛まれた' },
+  { icon:'💣', text:'不審な荷物を発見した', hint:'カチカチ音がする', L:'開けてみる', R:'すぐ離れる', ans:'R', d:1, die:'爆発した' },
+  { icon:'⚠️', text:'「立入禁止」の看板がある', hint:'向こうに近道が見える', L:'入る', R:'引き返す', ans:'R', d:1, die:'立入禁止区域で事故にあった' },
+  { icon:'🚗', text:'見知らぬ車に乗るよう誘われた', hint:'急いでいる様子', L:'乗る', R:'断る', ans:'R', d:1, die:'危険人物だった' },
+  { icon:'🧪', text:'謎の液体が床に漏れている', hint:'強い臭いがする', L:'素手で触る', R:'距離を置く', ans:'R', d:1, die:'有毒な化学物質だった' },
+  { icon:'🌸', text:'美しい花が生えている', hint:'触れたくなる色', L:'触る', R:'触らない', ans:'R', d:1, die:'毒を持つ植物だった' },
+  { icon:'🏃', text:'「待て！」と叫ぶ男が追ってくる', hint:'何者かわからない', L:'止まる', R:'全力で逃げる', ans:'R', d:1, die:'止まって捕まった' },
+
+  // CRITICAL (danger:2) - 判断が難しい
+  { icon:'🏥', text:'怪我人が「病院は嫌だ」と言う', hint:'かなり出血している', L:'意思を尊重する', R:'強制的に連れて行く', ans:'R', d:2, die:'手遅れになった' },
+  { icon:'🔪', text:'暗がりに刃物を持つ人がいる', hint:'こちらに気づいていない', L:'声をかける', R:'静かに立ち去る', ans:'R', d:2, die:'声をかけて気づかれた' },
+  { icon:'🌁', text:'霧の中で前が見えない崖道', hint:'近道はこっちのはず', L:'そのまま進む', R:'引き返す', ans:'R', d:2, die:'崖から落ちた' },
+  { icon:'📱', text:'「緊急！振り込んで」のメッセージ', hint:'知り合いの名前がある', L:'振り込む', R:'直接電話で確認', ans:'R', d:2, die:'振り込め詐欺だった' },
+  { icon:'🏚️', text:'古い建物に友人が閉じ込められた', hint:'崩落しそうな柱', L:'すぐ入る', R:'助けを呼ぶ', ans:'R', d:2, die:'建物が崩落した' },
+  { icon:'⏰', text:'時間がない！急いで決断しろ', hint:'誰かが焦らせている', L:'急いで決める', R:'一度立ち止まる', ans:'R', d:2, die:'焦って悪い判断をした' },
+  { icon:'🎯', text:'うますぎるチャンスが来た', hint:'こんな話あるはずない...', L:'飛びつく', R:'冷静に確認する', ans:'R', d:2, die:'罠だった' },
+  { icon:'🌪️', text:'竜巻注意報が出ている', hint:'外は静かに見える', L:'外出する', R:'家の中に留まる', ans:'R', d:2, die:'竜巻に巻き込まれた' },
+  { icon:'😊', text:'見知らぬ人がやたら親切', hint:'すごく優しそう', L:'全部信頼して話す', R:'適度に距離を置く', ans:'R', d:2, die:'個人情報を悪用された' },
+  { icon:'🌡️', text:'高熱が5日続いているが軽い感じ', hint:'病院は混んでいる', L:'様子を見る', R:'今すぐ病院へ', ans:'R', d:2, die:'重症化した' },
+
+  // 追加 SAFE (danger:0)
+  { icon:'🐻', text:'森でクマに遭遇した', hint:'まだ気づいていない様子', L:'大声を出す', R:'静かにその場を離れる', ans:'R', d:0, die:'大声に驚いたクマが襲ってきた' },
+  { icon:'🪝', text:'川岸に謎の釣り針が落ちている', hint:'光っていて綺麗', L:'触る', R:'触らない', ans:'R', d:0, die:'針が刺さって感染症になった' },
+  { icon:'🌧️', text:'雷雨が近づいている', hint:'遠くで雷の音', L:'木の下で雨宿り', R:'建物の中に入る', ans:'R', d:0, die:'木に落雷して感電した' },
+  { icon:'🪟', text:'高層ビルの窓が開いている', hint:'風が強い日', L:'窓から顔を出す', R:'窓を閉める', ans:'R', d:0, die:'バランスを崩して落ちた' },
+  { icon:'🧲', text:'強力な磁石を精密機器に近づける？', hint:'スマホが近くにある', L:'近づける', R:'やめる', ans:'R', d:0, die:'スマホのデータが全消去された' },
+
+  // 追加 DANGER (danger:1)
+  { icon:'🚂', text:'踏切の警報が鳴り始めた', hint:'あと少しで渡れそう', L:'急いで渡る', R:'止まって待つ', ans:'R', d:1, die:'電車に轢かれた' },
+  { icon:'🧊', text:'薄い氷の上に猫がいる', hint:'助けたい気持ちはある', L:'氷の上を歩く', R:'長い棒で誘導する', ans:'R', d:1, die:'氷が割れて落ちた' },
+  { icon:'⛽', text:'ガソリンの匂いがする部屋にいる', hint:'換気扇が壊れている', L:'ライターで明かりをつける', R:'すぐ窓を開けて換気', ans:'R', d:1, die:'引火して爆発した' },
+  { icon:'🏊', text:'遊泳禁止の海で泳ぎたい', hint:'波が穏やかに見える', L:'泳ぐ', R:'やめる', ans:'R', d:1, die:'離岸流に飲まれた' },
+  { icon:'🌉', text:'老朽化した橋を渡ろうとしている', hint:'「通行止め」の表示がある', L:'渡る', R:'別の道を探す', ans:'R', d:1, die:'橋が崩落した' },
+
+  // 追加 CRITICAL (danger:2)
+  { icon:'🤫', text:'危険な秘密を知ってしまった', hint:'誰かに話したい衝動', L:'誰かに話す', R:'黙っている', ans:'R', d:2, die:'口外して命を狙われた' },
+  { icon:'💉', text:'知らない薬を「助かる」と渡された', hint:'知人が必死に勧めている', L:'飲む', R:'成分を確認してから', ans:'R', d:2, die:'副作用で倒れた' },
+  { icon:'🗺️', text:'地図と現実の道が違う', hint:'GPSを信じるか目を信じるか', L:'GPSに従う', R:'自分の目で確認', ans:'R', d:2, die:'GPSのエラーで崖に向かった' },
+  { icon:'🎁', text:'「開けるな」と言われた箱がある', hint:'何が入っているのか気になる', L:'開ける', R:'指示に従う', ans:'R', d:2, die:'開けてはいけないものだった' },
+  { icon:'🌐', text:'怪しいWi-Fiが無料で使える', hint:'パスワードなし・電波強い', L:'接続する', R:'使わない', ans:'R', d:2, die:'個人情報が盗まれた' },
+  { icon:'🧗', text:'崖を一人でクライミング中', hint:'安全装備が一部壊れている', L:'そのまま登る', R:'引き返す', ans:'R', d:2, die:'装備が外れて落下した' },
+  { icon:'🔦', text:'停電した真っ暗な建物にいる', hint:'非常口の表示が見える', L:'その場で待つ', R:'非常口へ向かう', ans:'R', d:2, die:'ガスが充満していた' },
+  { icon:'📦', text:'宅配業者を名乗る人が玄関にいる', hint:'注文した覚えがない', L:'すぐ開ける', R:'インターホンで確認', ans:'R', d:2, die:'強盗だった' },
+  { icon:'🏋️', text:'体の限界を超えてトレーニング中', hint:'「もう少しだけ」という気持ち', L:'続ける', R:'今日はやめる', ans:'R', d:2, die:'肉離れを起こして長期離脱' },
+  { icon:'🌋', text:'火山の噴火警戒が出ている', hint:'山頂は絶景なのに...', L:'登山する', R:'中止する', ans:'R', d:2, die:'噴火に巻き込まれた' },
+];
+
+// ===== ゲーム状態 =====
+let score = 0, streak = 0, maxStreak = 0, hiScore = 0;
+let curQ = null, timerID = null, timeLeft = 0, totalTime = 1000;
+let canAns = true, qCount = 0, lastDie = '';
+
+// ===== 音声 =====
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function beep(freq, dur, type='sine', vol=0.3) {
+  try {
+    const ctx = getAudio();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur/1000);
+    o.start(); o.stop(ctx.currentTime + dur/1000);
+  } catch(e) {}
+}
+function sndOK()   { beep(523,80); setTimeout(()=>beep(783,120),60); }
+function sndNG()   { beep(150,300,'sawtooth',0.4); setTimeout(()=>beep(100,400,'sawtooth',0.3),100); }
+function sndTick() { beep(440,25,'sine',0.04); }
+
+// ===== ユーティリティ =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function flash(color) {
+  const el = document.getElementById('flash');
+  el.style.background = color; el.style.opacity = '0.65';
+  setTimeout(()=>{ el.style.opacity='0'; }, 160);
+}
+function vib(p) { if(navigator.vibrate) navigator.vibrate(p); }
+function saveHi() { try { localStorage.setItem('dj_hi', hiScore); } catch(e){} }
+function loadHi() { try { return parseInt(localStorage.getItem('dj_hi'))||0; } catch(e){ return 0; } }
+function comboShow(txt, color) {
+  const el = document.getElementById('comboPop');
+  el.textContent = txt; el.style.color = color; el.style.opacity = '1';
+  setTimeout(()=>{ el.style.opacity='0'; }, 700);
+}
+
+// ===== タイマー =====
+function getTimeLimit() {
+  // 最初2000ms → 最短1000ms（問題が増えるほど短くなる）
+  return Math.max(2000 - qCount * 35, 1000);
+}
+
+function startTimer() {
+  if(timerID) clearInterval(timerID);
+  totalTime = getTimeLimit();
+  timeLeft = totalTime;
+  canAns = true;
+  const fill = document.getElementById('timerFill');
+  const num  = document.getElementById('timerNum');
+  const STEP = 30;
+  timerID = setInterval(()=>{
+    timeLeft -= STEP;
+    const pct = Math.max(0, timeLeft/totalTime*100);
+    fill.style.width = pct + '%';
+    num.textContent = Math.max(0, timeLeft/1000).toFixed(1);
+    if(pct > 50) {
+      fill.style.background = '#44ff88'; num.style.color = '#44ff88';
+    } else if(pct > 25) {
+      fill.style.background = '#ffc800'; num.style.color = '#ffc800';
+    } else {
+      fill.style.background = '#ff3355'; num.style.color = '#ff3355';
+      if(timeLeft % 90 < STEP) sndTick();
+    }
+    if(timeLeft <= 0) { clearInterval(timerID); timeUp(); }
+  }, STEP);
+}
+
+function timeUp() {
+  if(!canAns) return;
+  canAns = false;
+  lastDie = '時間切れ！判断が遅すぎた';
+  doGameOver('時間切れ...判断が遅すぎた');
+}
+
+// ===== 問題表示 =====
+function loadQuestion() {
+  qCount++;
+  let pool;
+  if(qCount < 4)       pool = QS.filter(q=>q.d===0);
+  else if(qCount < 8)  pool = QS.filter(q=>q.d<=1);
+  else                 pool = QS;
+  curQ = pool[Math.floor(Math.random()*pool.length)];
+
+  document.getElementById('sitIcon').textContent = curQ.icon;
+  document.getElementById('sitText').textContent = curQ.text;
+  document.getElementById('sitHint').textContent = curQ.hint;
+
+  // 左右をランダムに入れ替え
+  const swap = Math.random() < 0.5;
+  if(!swap) {
+    document.getElementById('lblLeft').textContent  = curQ.L;
+    document.getElementById('lblRight').textContent = curQ.R;
+    curQ._ans = curQ.ans; // 'L' or 'R'
+  } else {
+    document.getElementById('lblLeft').textContent  = curQ.R;
+    document.getElementById('lblRight').textContent = curQ.L;
+    curQ._ans = curQ.ans==='L' ? 'R' : 'L';
+  }
+
+  // 危険度バッジ
+  const badge = document.getElementById('dangerBadge');
+  if(curQ.d===0)      { badge.className='danger-badge badge-safe';   badge.textContent='SAFE'; }
+  else if(curQ.d===1) { badge.className='danger-badge badge-warn';   badge.textContent='DANGER'; }
+  else                { badge.className='danger-badge badge-danger';  badge.textContent='CRITICAL'; }
+
+  startTimer();
+}
+
+// ===== 選択処理 =====
+function choose(side) {
+  if(!canAns) return;
+  canAns = false;
+  clearInterval(timerID);
+  try { getAudio().resume(); } catch(e){}
+
+  const correct = (side==='left' && curQ._ans==='L') || (side==='right' && curQ._ans==='R');
+
+  if(correct) {
+    score++; streak++; maxStreak = Math.max(maxStreak, streak);
+    document.getElementById('scoreDisp').textContent  = score;
+    document.getElementById('streakDisp').textContent = streak;
+    flash('rgba(68,255,136,0.35)');
+    sndOK(); vib(40);
+    if(streak>=3) comboShow(streak+'連続！🔥','#ffd700');
+    setTimeout(loadQuestion, 180);
+  } else {
+    lastDie = curQ.die;
+    flash('rgba(255,51,85,0.65)');
+    sndNG(); vib([100,50,100,50,200]);
+    setTimeout(()=>doGameOver('判断を誤った...'), 320);
+  }
+}
+
+// ===== ゲームオーバー =====
+function doGameOver(reason) {
+  clearInterval(timerID);
+  const isNew = score > hiScore;
+  if(isNew && score>0) { hiScore = score; saveHi(); }
+
+  document.getElementById('goSub').textContent  = reason;
+  document.getElementById('goScore').textContent = score;
+  document.getElementById('goCombo').textContent = maxStreak;
+
+  const goHiEl = document.getElementById('goHi');
+  // 古いバッジ削除
+  const oldB = goHiEl.parentNode.querySelector('.new-badge');
+  if(oldB) oldB.remove();
+  goHiEl.textContent = hiScore;
+  goHiEl.className = 'score-val' + (isNew&&score>0?' new':'');
+  if(isNew && score>0) {
+    const b = document.createElement('span');
+    b.className='new-badge'; b.textContent='NEW!';
+    goHiEl.parentNode.appendChild(b);
+  }
+
+  document.getElementById('deathMsg').textContent = lastDie || '-';
+  setTimeout(()=>showScreen('gameOverScreen'), 220);
+}
+
+// ===== ゲーム開始 =====
+function startGame() {
+  try { getAudio().resume(); } catch(e){}
+  score=0; streak=0; maxStreak=0; qCount=0;
+  document.getElementById('scoreDisp').textContent  = '0';
+  document.getElementById('streakDisp').textContent = '0';
+  showScreen('gameScreen');
+  setTimeout(loadQuestion, 250);
+}
+
+// ===== タイトルへ =====
+function showStart() {
+  clearInterval(timerID);
+  document.getElementById('hiStart').textContent = hiScore;
+  showScreen('startScreen');
+}
+
+// ===== Xでシェア =====
+function shareToX() {
+  const medals = score >= 20 ? '🏆' : score >= 10 ? '🥇' : score >= 5 ? '🥈' : '💀';
+  const comment = score >= 20 ? '無敵すぎる...' : score >= 10 ? 'なかなかやるな！' : score >= 5 ? 'もう少し！' : '秒で死んだ😇';
+  const text = `${medals} 1秒デスジャッジ ${medals}\n\n生存問題数: ${score}問\n最大コンボ: ${maxStreak}連続\n\n${comment}\nお前は何問生き残れる？👇\n\n#1秒デスジャッジ #暇つぶし #ブラウザゲーム`;
+  const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+  window.open(url, '_blank');
+}
+
+// ===== 初期化 =====
+hiScore = loadHi();
+document.getElementById('hiStart').textContent = hiScore;
+</script>
+</body>
+</html>
